@@ -477,6 +477,38 @@ app.post('/api/playlists/:id/stats/bulk', async (req, res) => {
   const playlist = await Playlist.findById(req.params.id);
   if (!playlist) return res.status(404).json({ error: 'Playlist not found' });
 
+  // Auto-calculate fastest lap for each race based on lap times
+  // Group stats by jobUrl
+  const statsByJob = {};
+  stats.forEach(stat => {
+    if (!statsByJob[stat.jobUrl]) {
+      statsByJob[stat.jobUrl] = [];
+    }
+    statsByJob[stat.jobUrl].push(stat);
+  });
+
+  // For each race, determine who has the fastest lap
+  Object.keys(statsByJob).forEach(jobUrl => {
+    const raceStats = statsByJob[jobUrl];
+
+    // Find the fastest valid lap time (exclude DNF and invalid lap times)
+    let fastestLapTime = Infinity;
+    let fastestPlayerIndex = -1;
+
+    raceStats.forEach((stat, index) => {
+      // Only consider valid lap times (not DNF, lapTime exists and is positive)
+      if (!stat.dnf && stat.lapTime && stat.lapTime > 0 && stat.lapTime < fastestLapTime) {
+        fastestLapTime = stat.lapTime;
+        fastestPlayerIndex = index;
+      }
+    });
+
+    // Set fastestLap flag
+    raceStats.forEach((stat, index) => {
+      stat.fastestLap = (index === fastestPlayerIndex && fastestPlayerIndex !== -1);
+    });
+  });
+
   // Remove all stats for the jobs/users in the incoming array
   stats.forEach(stat => {
     playlist.stats = playlist.stats.filter(
@@ -657,12 +689,44 @@ app.put('/api/playlists/:id/stats', async (req, res) => {
     const { stats } = req.body;
     const playlist = await Playlist.findById(req.params.id);
     if (!playlist) return res.status(404).json({ error: 'Playlist not found' });
-    
+
+    // Auto-calculate fastest lap for each race based on lap times
+    // Group stats by jobUrl
+    const statsByJob = {};
+    stats.forEach(stat => {
+      if (!statsByJob[stat.jobUrl]) {
+        statsByJob[stat.jobUrl] = [];
+      }
+      statsByJob[stat.jobUrl].push(stat);
+    });
+
+    // For each race, determine who has the fastest lap
+    Object.keys(statsByJob).forEach(jobUrl => {
+      const raceStats = statsByJob[jobUrl];
+
+      // Find the fastest valid lap time (exclude DNF and invalid lap times)
+      let fastestLapTime = Infinity;
+      let fastestPlayerIndex = -1;
+
+      raceStats.forEach((stat, index) => {
+        // Only consider valid lap times (not DNF, lapTime exists and is positive)
+        if (!stat.dnf && stat.lapTime && stat.lapTime > 0 && stat.lapTime < fastestLapTime) {
+          fastestLapTime = stat.lapTime;
+          fastestPlayerIndex = index;
+        }
+      });
+
+      // Set fastestLap flag
+      raceStats.forEach((stat, index) => {
+        stat.fastestLap = (index === fastestPlayerIndex && fastestPlayerIndex !== -1);
+      });
+    });
+
     // Update stats and set lastPlayed timestamp
     playlist.stats = stats;
     playlist.lastPlayed = new Date();
     await playlist.save();
-    
+
     res.json({ success: true, playlist });
   } catch (error) {
     console.error('Update stats error:', error);

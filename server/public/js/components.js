@@ -119,7 +119,9 @@ export const PlaylistDetails = (playlist) => `
                     </div>
                     <div class="text-2xl font-bold">${
                         playlist.stats?.reduce((total, stat) => {
-                            const points = [15,12,10,8,7,6,5,4,3,2,1,0][stat.placement - 1] || 0;
+                            const placementPoints = [15,12,10,8,7,6,5,4,3,2,1,0][stat.placement - 1] || 0;
+                            const fastestLapBonus = stat.fastestLap ? 1 : 0;
+                            const points = placementPoints + fastestLapBonus;
                             return total + points;
                         }, 0) || 0
                     }</div>
@@ -136,7 +138,9 @@ export const PlaylistDetails = (playlist) => `
                             const playerPoints = {};
                             playlist.stats?.forEach(stat => {
                                 if (!playerPoints[stat.username]) playerPoints[stat.username] = 0;
-                                const points = [15,12,10,8,7,6,5,4,3,2,1,0][stat.placement - 1] || 0;
+                                const placementPoints = [15,12,10,8,7,6,5,4,3,2,1,0][stat.placement - 1] || 0;
+                                const fastestLapBonus = stat.fastestLap ? 1 : 0;
+                                const points = placementPoints + fastestLapBonus;
                                 playerPoints[stat.username] += points;
                             });
                             return Object.entries(playerPoints)
